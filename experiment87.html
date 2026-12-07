@@ -1,0 +1,2779 @@
+
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Experiment 87 - Qwork</title>
+    <style>
+       body {
+            background-color: #000000; /* Black background */
+            color: #FFFFFF; /* White text */
+            font-family: Arial, sans-serif; /* Modern, sans-serif font */
+            margin: 0;
+            padding: 0;
+            width: fit-content;
+            margin-left: auto;
+            margin-right: auto;
+            text-align: center;
+            
+        } 
+        header {
+            background: url('QImage4.png') no-repeat center center;
+            background-size: contain; /* Ensure the image is fully contained within the header */
+            height: 400px; /* Height as per the resized image */
+            position: relative;
+        }
+        nav {
+            display: flex;
+            justify-content: center;
+            padding: 10px 0;
+        }
+        nav a {
+            color: #FFFFFF; /* White links */
+            margin: 0 20px;
+            text-decoration: none;
+            font-size: 1.2em;
+        }
+        nav a:hover {
+            color: #00FF00; /* Matrix green for hover state */
+        }
+        .content-section {
+            padding: 20px;
+            text-align: left;
+        }
+        .content-block {
+            margin: 10px auto;
+            padding: 10px;
+            border: 1px solid #00FF00; /* Matrix green border */
+        }
+        .experiment-image {
+            width: 1200px; /* Updated width */
+            height: auto; /* Updated height */
+            margin: 20px auto;
+            display: block;
+        }
+        .experiment-image2 {
+            width: 1200px; /* Updated width */
+            height: auto; /* Updated height */
+            margin: 20px auto;
+            display: block;
+        }
+         .experiment-image3 {
+            width: 1200px; /* Updated width */
+            height: auto; /* Updated height */
+            margin: 20px auto;
+            display: block;
+        }
+        .experiment-image4 {
+            width: 1200px; /* Updated width */
+            height: auto; /* Updated height */
+            margin: 20px auto;
+            display: block;
+        }
+       
+        footer {
+            color: #FFFFFF; /* White text */
+            text-align: center;
+            padding: 20px 0;
+        }
+        footer a {
+            color: #FFFFFF;
+            text-decoration: none;
+        }
+        footer a:hover {
+            color: #00FF00; /* Matrix green on hover */
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <!-- Header with the resized image -->
+    </header>
+
+   <nav>
+        <a href="try_yourself.html">Try</a>
+        <a href="index.html">Experiments</a>
+	    <a href="visuals.html">Waves</a>
+        <a href="about.html">About</a>
+    </nav>
+
+    <section class="content-section">
+        <h1><center> Sharing a Quantum Phase Map While Keeping Its Compass </center></h1>
+        <div class="content-block">
+         
+A single key can reveal how the phase changes from one qubit to the next while keeping the map’s overall orientation private. On IBM Kingston, I used 12 Ramsey probes to measure the phases they accumulated during the same 20 µs idle. I masked each probe with a random angle and gave the first recipient only the differences between neighboring masks. The contour key recovered the correct direction on all 11 connections. The recovered phase changes differed from the independent unmasked measurements by 0.70° root-mean-square (RMS) error. A second key supplied a common rotation of +23.59°, bringing the 12 individual phases within 0.57° RMS of the reference.
+<br> 
+Code Walkthrough
+<br>        
+<p>1. Select a connected patch of probes <br>
+Score each qubit for the planned idle using its coherence time T₂, readout error r, and √X gate error ε. Grow candidate patches along physical chip connections and rank them first by their weakest qubit’s score. The selected 12 qubits formed a tree with 11 connections. Each connection defines one phase change to measure.
+<br>  
+<br>
+    score(q) = exp(−20 µs / T₂(q)) × (1 − 2r(q)) × (1 − ε(q))²<br>  
+<br>  
+    
+<p>2. Measure the unknown phase through a private offset<br>
+Draw an independent angle κ for each probe and keep it fixed throughout the run. Apply a √X pulse, let all probes idle together, then apply the indicated Z rotation and a second √X pulse before readout. At analyzer angle α, the fringe shifts by the sum of the physical idle phase φ and the private offset κ.
+<br>
+<br>
+    κ = 360° × k / 2³², with k chosen uniformly from 0 through 2³² − 1<br>
+    |0⟩ → √X → idle(20 µs) → Rz(180° + κ − α) → √X → measure<br>
+    Ideal P(0 | α) = [1 + cos(φ + κ − α)] / 2<br>
+<br>
+    
+<p>3. Acquire the masked map and an independent reference<br>
+Measure four analyzer angles for each of four conditions. The public map uses a masked 20 µs scan and an unmasked zero-wait scan. The private reference uses separate shots for an unmasked 20 µs scan and its own unmasked zero-wait scan. Shuffle settings within each block. Every shot reads all 12 probes.
+<br>
+<br>
+    α ∈ {0°, 90°, 180°, 270°}<br>
+    Total shots = 8 blocks × 4 conditions × 4 angles × 3,072 shots = 393,216<br>
+<br>
+
+
+<p>4. Extract the phase and visibility at each site<br>
+Pool counts by condition and analyzer angle. For each qubit, let p(α) be the fraction of shots that returned zero. Opposite analyzer settings give the two components of the complex fringe z. Its magnitude gives visibility. Subtract the corresponding zero-wait fringe angle to obtain the masked map angle m or the reference angle f. Here wrap returns the shortest signed angle in [−180°, 180°).
+<br>
+<br>
+    z = [p(0°) − p(180°)] + i[p(90°) − p(270°)]       V = |z|<br>
+    m = wrap(arg z_masked − arg z_map_zero)<br>
+    f = wrap(arg z_reference − arg z_reference_zero)<br>
+<br>
+
+
+
+
+<p>5. Reveal the contours, then the compass<br>
+For each directed connection a → b, the first key gives the offset difference δ. Subtract it from the measured phase change to recover the slope. To draw all the arrows in one frame, sum the signed key differences along the path from anchor qubit 96 to each qubit q. The resulting contour angle c still contains the anchor’s offset. The second key reveals that one number.
+<br>
+<br>
+    δ(a,b) = wrap(κ_b − κ_a)<br>
+    slope(a,b) = wrap(m_b − m_a − δ(a,b))<br>
+    c_q = wrap(m_q − Σ δ along the path 96 → q), with δ(b,a) = −δ(a,b) modulo 360°<br>
+    oriented_q = wrap(c_q − κ₉₆), with κ₉₆ = −23.59°<br>
+<br>
+
+	
+<p>6. Score the reconstruction against the private measurements<br>
+Compare each recovered slope with the reference change f_b − f_a. After opening the compass key, compare each oriented site angle with f_q. Wrap each error before squaring it. Repeat the calculation on every nonempty subset of the eight blocks to see how accuracy changes with the shot budget.
+<br>
+<br>
+    RMS error = √[(1/N) Σⱼ wrap(estimateⱼ − referenceⱼ)²]<br>
+    N = 11 for slopes or 12 for site phases       Block subsets = 2⁸ − 1 = 255<br>
+<br>
+<br>
+
+
+  
+
+
+<p><center> Results:</center><br>
+<br>
+<br>
+Ramsey_Contour_Map_20261205T021305Z_212382afdc4d_contour_key.json
+<br>
+<br>
+<pre style="white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; box-sizing: border-box;">
+{
+  "run_id": "20261205T021305Z_212382afdc4d",
+  "ticks_per_turn": 4294967296,
+  "edge_offsets": [
+    {
+      "from_qubit": 96,
+      "to_qubit": 103,
+      "delta_ticks": 514838543
+    },
+    {
+      "from_qubit": 102,
+      "to_qubit": 103,
+      "delta_ticks": 1883697661
+    },
+    {
+      "from_qubit": 103,
+      "to_qubit": 104,
+      "delta_ticks": 1669256466
+    },
+    {
+      "from_qubit": 104,
+      "to_qubit": 105,
+      "delta_ticks": 284160277
+    },
+    {
+      "from_qubit": 105,
+      "to_qubit": 106,
+      "delta_ticks": 57243082
+    },
+    {
+      "from_qubit": 105,
+      "to_qubit": 117,
+      "delta_ticks": 4029435626
+    },
+    {
+      "from_qubit": 106,
+      "to_qubit": 107,
+      "delta_ticks": 3318292024
+    },
+    {
+      "from_qubit": 107,
+      "to_qubit": 108,
+      "delta_ticks": 1831309001
+    },
+    {
+      "from_qubit": 117,
+      "to_qubit": 125,
+      "delta_ticks": 3002684528
+    },
+    {
+      "from_qubit": 124,
+      "to_qubit": 125,
+      "delta_ticks": 3631579572
+    },
+    {
+      "from_qubit": 125,
+      "to_qubit": 126,
+      "delta_ticks": 3469770784
+    }
+  ]
+}
+
+<br>
+<br>
+Ramsey_Contour_Map_20261205T021305Z_212382afdc4d_compass_key.json
+<br>
+<br>
+{
+  "run_id": "20261205T021305Z_212382afdc4d",
+  "ticks_per_turn": 4294967296,
+  "anchor_qubit": 96,
+  "offset_ticks": 4013534942
+}
+
+<br>
+<br>
+Ramsey_Contour_Map_20261205T021305Z_212382afdc4d_PRIVATE_reference.json
+<br>
+<br>
+{
+  "run_id": "20261205T021305Z_212382afdc4d",
+  "ticks_per_turn": 4294967296,
+  "backend": "ibm_kingston",
+  "physical_qubits_in_bit_order": [
+    96,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    117,
+    124,
+    125,
+    126
+  ],
+  "bit_order": "Bit i is character -(i+1) of a counts string.",
+  "edges_from_to_physical_qubits": [
+    [
+      96,
+      103
+    ],
+    [
+      102,
+      103
+    ],
+    [
+      103,
+      104
+    ],
+    [
+      104,
+      105
+    ],
+    [
+      105,
+      106
+    ],
+    [
+      105,
+      117
+    ],
+    [
+      106,
+      107
+    ],
+    [
+      107,
+      108
+    ],
+    [
+      117,
+      125
+    ],
+    [
+      124,
+      125
+    ],
+    [
+      125,
+      126
+    ]
+  ],
+  "analyzer_deg": [
+    0,
+    90,
+    180,
+    270
+  ],
+  "ramsey_dt": 5000,
+  "dt_seconds": 4e-09,
+  "zero_wait_dt": 0,
+  "requested_blocks": 8,
+  "shots_per_setting": 3072,
+  "block_order": "Blocks group submitted settings. Runtime may reorder or split execution.",
+  "phase_estimator": "For each arm and site, let p_a be the marginal fraction of 0 at analyzer a. z = (p_0 - p_180) + i*(p_90 - p_270). Visibility is abs(z). The baseline-corrected map angle is arg(z_delayed * conj(z_zero)).",
+  "sites": [
+    {
+      "physical_qubit": 96,
+      "t1_us": 267.99589628373303,
+      "t2_us": 155.09651385750877,
+      "sx_error": 0.00012149067189046261,
+      "readout_error": 0.01806640625,
+      "readout_error_source": "calibration file",
+      "score": 0.8470490075841954
+    },
+    {
+      "physical_qubit": 102,
+      "t1_us": 94.39230293251497,
+      "t2_us": 115.75140658052487,
+      "sx_error": 0.00037779503497628375,
+      "readout_error": 0.036376953125,
+      "readout_error_source": "calibration file",
+      "score": 0.7795206608030986
+    },
+    {
+      "physical_qubit": 103,
+      "t1_us": 262.52962443745935,
+      "t2_us": 117.07903510251658,
+      "sx_error": 0.00018212650949125855,
+      "readout_error": 0.0224609375,
+      "readout_error_source": "calibration file",
+      "score": 0.8048082745253455
+    },
+    {
+      "physical_qubit": 104,
+      "t1_us": 270.91518083172963,
+      "t2_us": 381.9134552695761,
+      "sx_error": 0.0005414708780231599,
+      "readout_error": 0.0115966796875,
+      "readout_error_source": "calibration file",
+      "score": 0.9259660776982936
+    },
+    {
+      "physical_qubit": 105,
+      "t1_us": 235.1566396634594,
+      "t2_us": 243.40228755157705,
+      "sx_error": 0.00012897285255383535,
+      "readout_error": 0.0054931640625,
+      "readout_error_source": "calibration file",
+      "score": 0.910762077343437
+    },
+    {
+      "physical_qubit": 106,
+      "t1_us": 132.3528212579791,
+      "t2_us": 157.71194950939739,
+      "sx_error": 0.00031424273789873095,
+      "readout_error": 0.0098876953125,
+      "readout_error_source": "calibration file",
+      "score": 0.8629352693482399
+    },
+    {
+      "physical_qubit": 107,
+      "t1_us": 392.253777839641,
+      "t2_us": 193.5786556601849,
+      "sx_error": 0.00016274600905656088,
+      "readout_error": 0.0660400390625,
+      "readout_error_source": "calibration file",
+      "score": 0.7824709210938556
+    },
+    {
+      "physical_qubit": 108,
+      "t1_us": 224.66961438619666,
+      "t2_us": 191.1119004590773,
+      "sx_error": 0.0003255506502120804,
+      "readout_error": 0.00634765625,
+      "readout_error_source": "calibration file",
+      "score": 0.8886262709977099
+    },
+    {
+      "physical_qubit": 117,
+      "t1_us": 252.47345635747863,
+      "t2_us": 198.73604777642572,
+      "sx_error": 0.00020898206338110706,
+      "readout_error": 0.009033203125,
+      "readout_error_source": "calibration file",
+      "score": 0.8875542793744603
+    },
+    {
+      "physical_qubit": 124,
+      "t1_us": 173.19955876892112,
+      "t2_us": 115.3383197019172,
+      "sx_error": 0.00022412806535578565,
+      "readout_error": 0.019775390625,
+      "readout_error_source": "calibration file",
+      "score": 0.807182587389574
+    },
+    {
+      "physical_qubit": 125,
+      "t1_us": 331.5113551038683,
+      "t2_us": 300.34535849938584,
+      "sx_error": 0.0003561095508421012,
+      "readout_error": 0.033447265625,
+      "readout_error_source": "calibration file",
+      "score": 0.8723719512274427
+    },
+    {
+      "physical_qubit": 126,
+      "t1_us": 270.0499256368077,
+      "t2_us": 398.94370860485253,
+      "sx_error": 0.00026705065089137553,
+      "readout_error": 0.0045166015625,
+      "readout_error_source": "calibration file",
+      "score": 0.9420086625539557
+    }
+  ],
+  "calibration_file": "ibm_kingston_calibrations_2026-12-05T01_45_12Z.csv",
+  "calibration_sha256": "45ee0a5e59e41d137e90a7296f2f6aaad522479eaead46df22ec754b912b119c",
+  "sampler_options": {
+    "execution": {
+      "init_qubits": true,
+      "meas_type": "classified"
+    },
+    "dynamical_decoupling": {
+      "enable": false
+    },
+    "twirling": {
+      "enable_gates": false,
+      "enable_measure": false
+    }
+  },
+  "qiskit_version": "2.4.1",
+  "runtime_version": "0.46.1",
+  "pub_order": [
+    {
+      "block": 0,
+      "arm": "reference_zero",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 0,
+      "arm": "masked",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 0,
+      "arm": "map_zero",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 0,
+      "arm": "reference",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 0,
+      "arm": "masked",
+      "analyzer_deg": 90
+    },
+    {
+      "block": 0,
+      "arm": "reference",
+      "analyzer_deg": 90
+    },
+    {
+      "block": 0,
+      "arm": "reference_zero",
+      "analyzer_deg": 90
+    },
+    {
+      "block": 0,
+      "arm": "map_zero",
+      "analyzer_deg": 90
+    },
+    {
+      "block": 0,
+      "arm": "reference",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 0,
+      "arm": "masked",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 0,
+      "arm": "reference_zero",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 0,
+      "arm": "map_zero",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 0,
+      "arm": "reference",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 0,
+      "arm": "map_zero",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 0,
+      "arm": "reference_zero",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 0,
+      "arm": "masked",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 1,
+      "arm": "map_zero",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 1,
+      "arm": "reference",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 1,
+      "arm": "masked",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 1,
+      "arm": "reference_zero",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 1,
+      "arm": "masked",
+      "analyzer_deg": 90
+    },
+    {
+      "block": 1,
+      "arm": "reference_zero",
+      "analyzer_deg": 90
+    },
+    {
+      "block": 1,
+      "arm": "reference",
+      "analyzer_deg": 90
+    },
+    {
+      "block": 1,
+      "arm": "map_zero",
+      "analyzer_deg": 90
+    },
+    {
+      "block": 1,
+      "arm": "masked",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 1,
+      "arm": "map_zero",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 1,
+      "arm": "reference",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 1,
+      "arm": "reference_zero",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 1,
+      "arm": "masked",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 1,
+      "arm": "map_zero",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 1,
+      "arm": "reference",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 1,
+      "arm": "reference_zero",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 2,
+      "arm": "map_zero",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 2,
+      "arm": "masked",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 2,
+      "arm": "reference",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 2,
+      "arm": "reference_zero",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 2,
+      "arm": "reference",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 2,
+      "arm": "map_zero",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 2,
+      "arm": "masked",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 2,
+      "arm": "reference_zero",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 2,
+      "arm": "map_zero",
+      "analyzer_deg": 90
+    },
+    {
+      "block": 2,
+      "arm": "reference_zero",
+      "analyzer_deg": 90
+    },
+    {
+      "block": 2,
+      "arm": "reference",
+      "analyzer_deg": 90
+    },
+    {
+      "block": 2,
+      "arm": "masked",
+      "analyzer_deg": 90
+    },
+    {
+      "block": 2,
+      "arm": "reference",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 2,
+      "arm": "reference_zero",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 2,
+      "arm": "map_zero",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 2,
+      "arm": "masked",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 3,
+      "arm": "map_zero",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 3,
+      "arm": "reference",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 3,
+      "arm": "reference_zero",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 3,
+      "arm": "masked",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 3,
+      "arm": "reference",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 3,
+      "arm": "map_zero",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 3,
+      "arm": "masked",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 3,
+      "arm": "reference_zero",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 3,
+      "arm": "reference",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 3,
+      "arm": "map_zero",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 3,
+      "arm": "masked",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 3,
+      "arm": "reference_zero",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 3,
+      "arm": "reference_zero",
+      "analyzer_deg": 90
+    },
+    {
+      "block": 3,
+      "arm": "masked",
+      "analyzer_deg": 90
+    },
+    {
+      "block": 3,
+      "arm": "map_zero",
+      "analyzer_deg": 90
+    },
+    {
+      "block": 3,
+      "arm": "reference",
+      "analyzer_deg": 90
+    },
+    {
+      "block": 4,
+      "arm": "masked",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 4,
+      "arm": "reference_zero",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 4,
+      "arm": "map_zero",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 4,
+      "arm": "reference",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 4,
+      "arm": "masked",
+      "analyzer_deg": 90
+    },
+    {
+      "block": 4,
+      "arm": "reference",
+      "analyzer_deg": 90
+    },
+    {
+      "block": 4,
+      "arm": "reference_zero",
+      "analyzer_deg": 90
+    },
+    {
+      "block": 4,
+      "arm": "map_zero",
+      "analyzer_deg": 90
+    },
+    {
+      "block": 4,
+      "arm": "reference_zero",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 4,
+      "arm": "masked",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 4,
+      "arm": "reference",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 4,
+      "arm": "map_zero",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 4,
+      "arm": "reference",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 4,
+      "arm": "reference_zero",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 4,
+      "arm": "masked",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 4,
+      "arm": "map_zero",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 5,
+      "arm": "masked",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 5,
+      "arm": "reference",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 5,
+      "arm": "map_zero",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 5,
+      "arm": "reference_zero",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 5,
+      "arm": "reference",
+      "analyzer_deg": 90
+    },
+    {
+      "block": 5,
+      "arm": "masked",
+      "analyzer_deg": 90
+    },
+    {
+      "block": 5,
+      "arm": "map_zero",
+      "analyzer_deg": 90
+    },
+    {
+      "block": 5,
+      "arm": "reference_zero",
+      "analyzer_deg": 90
+    },
+    {
+      "block": 5,
+      "arm": "masked",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 5,
+      "arm": "reference",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 5,
+      "arm": "reference_zero",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 5,
+      "arm": "map_zero",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 5,
+      "arm": "reference",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 5,
+      "arm": "reference_zero",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 5,
+      "arm": "masked",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 5,
+      "arm": "map_zero",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 6,
+      "arm": "masked",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 6,
+      "arm": "reference",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 6,
+      "arm": "reference_zero",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 6,
+      "arm": "map_zero",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 6,
+      "arm": "reference_zero",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 6,
+      "arm": "masked",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 6,
+      "arm": "reference",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 6,
+      "arm": "map_zero",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 6,
+      "arm": "reference_zero",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 6,
+      "arm": "map_zero",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 6,
+      "arm": "masked",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 6,
+      "arm": "reference",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 6,
+      "arm": "map_zero",
+      "analyzer_deg": 90
+    },
+    {
+      "block": 6,
+      "arm": "reference_zero",
+      "analyzer_deg": 90
+    },
+    {
+      "block": 6,
+      "arm": "masked",
+      "analyzer_deg": 90
+    },
+    {
+      "block": 6,
+      "arm": "reference",
+      "analyzer_deg": 90
+    },
+    {
+      "block": 7,
+      "arm": "reference_zero",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 7,
+      "arm": "masked",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 7,
+      "arm": "map_zero",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 7,
+      "arm": "reference",
+      "analyzer_deg": 180
+    },
+    {
+      "block": 7,
+      "arm": "reference",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 7,
+      "arm": "reference_zero",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 7,
+      "arm": "masked",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 7,
+      "arm": "map_zero",
+      "analyzer_deg": 0
+    },
+    {
+      "block": 7,
+      "arm": "reference_zero",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 7,
+      "arm": "masked",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 7,
+      "arm": "map_zero",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 7,
+      "arm": "reference",
+      "analyzer_deg": 270
+    },
+    {
+      "block": 7,
+      "arm": "map_zero",
+      "analyzer_deg": 90
+    },
+    {
+      "block": 7,
+      "arm": "reference_zero",
+      "analyzer_deg": 90
+    },
+    {
+      "block": 7,
+      "arm": "reference",
+      "analyzer_deg": 90
+    },
+    {
+      "block": 7,
+      "arm": "masked",
+      "analyzer_deg": 90
+    }
+  ],
+  "job_id": "dc9n6cso36ts73d310ng",
+  "validation": "Compute the direct map from reference and reference_zero. Compare its wrapped edge differences with the contour-only reconstruction. Also score a flat field and inspect fringe visibility and uncertainty before interpreting structure. The compass-stage site errors use the fixed drive-frame origin.",
+  "records": [
+    {
+      "block": 0,
+      "arm": "reference_zero",
+      "analyzer_deg": 0,
+      "counts": {
+        "000000000000": 2629,
+        "100000000000": 51,
+        "000000000010": 98,
+        "010000000000": 71,
+        "000000000001": 26,
+        "000000000100": 41,
+        "010000000100": 3,
+        "001000000100": 2,
+        "001000000000": 34,
+        "000000100000": 22,
+        "000001000000": 16,
+        "000000001000": 36,
+        "100000001000": 1,
+        "000100000000": 7,
+        "001000000010": 1,
+        "000000010000": 6,
+        "010000100000": 2,
+        "000001001000": 2,
+        "000010000000": 6,
+        "010000001100": 1,
+        "110000000000": 3,
+        "000100000010": 1,
+        "000000001100": 1,
+        "010001000000": 1,
+        "000000101000": 1,
+        "000001000001": 1,
+        "000010000010": 1,
+        "101000000000": 1,
+        "000000000011": 3,
+        "000000100010": 1,
+        "010000000010": 2,
+        "100000000100": 1
+      }
+    },
+    {
+      "block": 0,
+      "arm": "reference",
+      "analyzer_deg": 0,
+      "counts": {
+        "000011001110": 5,
+        "010001011101": 1,
+        "000101001000": 23,
+        "000001011110": 4,
+        "000000000100": 49,
+        "100110000000": 1,
+        "000101000000": 12,
+        "101001001001": 2,
+        "000000111000": 6,
+        "110101000000": 5,
+        "100000010100": 10,
+        "110011001110": 1,
+        "100001100100": 4,
+        "010000001101": 2,
+        "101100011000": 1,
+        "100101001100": 16,
+        "011000000100": 1,
+        "010100111100": 2,
+        "100010000000": 3,
+        "000100001100": 30,
+        "000100001101": 2,
+        "110010010001": 1,
+        "000000001000": 56,
+        "000000001100": 59,
+        "100000101101": 3,
+        "000001001100": 56,
+        "100100100000": 6,
+        "100000001100": 27,
+        "000110000000": 6,
+        "100001111000": 1,
+        "100010000101": 1,
+        "000010001000": 12,
+        "000001101000": 20,
+        "000001000000": 28,
+        "001110000000": 1,
+        "000101101100": 8,
+        "000100011000": 9,
+        "100001100000": 3,
+        "100101110110": 2,
+        "000100000000": 16,
+        "000011101000": 4,
+        "000000011100": 13,
+        "000110001100": 10,
+        "100011010100": 2,
+        "000101001100": 23,
+        "000001111000": 4,
+        "100100000000": 5,
+        "010000001000": 13,
+        "000011001000": 12,
+        "010001001000": 9,
+        "000101011100": 10,
+        "101110001000": 1,
+        "001000010101": 1,
+        "000000011000": 14,
+        "000000000000": 36,
+        "101010000010": 1,
+        "000001001000": 48,
+        "000101000100": 17,
+        "010101100111": 1,
+        "100001100110": 3,
+        "000001011000": 11,
+        "001001000100": 6,
+        "000100001010": 7,
+        "101101110001": 1,
+        "001000000111": 1,
+        "001000011100": 2,
+        "000100101000": 11,
+        "000001001110": 8,
+        "000111000000": 8,
+        "111100101000": 1,
+        "100000000101": 2,
+        "100010001100": 9,
+        "100010101111": 1,
+        "100000100000": 6,
+        "000100000100": 15,
+        "110001011100": 3,
+        "000100001000": 19,
+        "010100010010": 1,
+        "100101101110": 2,
+        "100101101100": 5,
+        "010001000100": 10,
+        "000111100111": 1,
+        "100100001000": 14,
+        "000101011001": 2,
+        "100100001110": 4,
+        "000001000100": 34,
+        "000101011010": 3,
+        "000100010101": 1,
+        "001100001000": 3,
+        "000001001010": 14,
+        "101011000000": 2,
+        "100001001100": 22,
+        "100101001000": 13,
+        "010111000000": 1,
+        "000010001100": 17,
+        "110000000000": 2,
+        "100011101000": 2,
+        "110100001110": 2,
+        "100100101010": 4,
+        "110110000100": 1,
+        "001001011000": 1,
+        "000001000010": 7,
+        "000010011010": 2,
+        "000001101001": 5,
+        "100000001010": 4,
+        "100001000111": 2,
+        "000011111101": 1,
+        "010000010100": 3,
+        "100001101100": 8,
+        "000000101000": 29,
+        "000000011010": 2,
+        "000001100111": 1,
+        "010001010111": 1,
+        "100110011110": 1,
+        "010100010001": 1,
+        "100001101101": 2,
+        "000101010000": 6,
+        "010111001000": 2,
+        "100001001101": 3,
+        "110000001000": 3,
+        "000000001001": 12,
+        "011010000100": 1,
+        "011101011000": 1,
+        "000000001010": 10,
+        "000000000101": 9,
+        "010100001000": 6,
+        "000101100000": 9,
+        "000011111000": 1,
+        "000000100100": 16,
+        "000010000100": 5,
+        "000001001001": 17,
+        "011000000101": 2,
+        "000110001111": 1,
+        "000100100000": 5,
+        "001000001100": 10,
+        "000100010001": 1,
+        "000001100100": 10,
+        "000100001110": 7,
+        "010101000000": 1,
+        "011101001000": 3,
+        "110101001000": 3,
+        "000001011100": 11,
+        "000010100100": 4,
+        "010111110100": 1,
+        "000010001001": 4,
+        "110100111111": 1,
+        "001100001010": 2,
+        "100100101001": 3,
+        "100001011000": 6,
+        "000001100000": 12,
+        "000100001001": 3,
+        "000110001010": 4,
+        "101101001000": 1,
+        "000101001110": 10,
+        "100101001110": 6,
+        "000001000110": 6,
+        "010000100000": 2,
+        "100001001000": 18,
+        "110001011101": 2,
+        "110100001000": 7,
+        "000100100100": 8,
+        "100000011100": 8,
+        "000001010111": 1,
+        "101000000100": 3,
+        "000000010010": 2,
+        "100101111000": 1,
+        "011000101000": 2,
+        "000000101100": 20,
+        "100010000100": 4,
+        "010010011100": 2,
+        "100000101100": 7,
+        "100110000101": 1,
+        "000000001110": 17,
+        "001001110100": 1,
+        "000000011110": 5,
+        "011010001000": 1,
+        "010000001100": 10,
+        "000000111011": 2,
+        "100000000000": 15,
+        "100100111000": 3,
+        "010011011000": 3,
+        "100000000100": 9,
+        "101011001001": 1,
+        "100100101100": 6,
+        "000100000110": 1,
+        "010101001000": 7,
+        "100001101000": 9,
+        "110100101100": 2,
+        "010100001100": 5,
+        "010111001010": 1,
+        "000110101100": 2,
+        "010001001100": 13,
+        "000000011101": 1,
+        "111101001100": 1,
+        "010111101100": 1,
+        "100011001000": 7,
+        "001000000000": 8,
+        "100110101000": 2,
+        "000110001001": 3,
+        "110000001110": 1,
+        "000010011000": 2,
+        "000111101100": 1,
+        "000010100000": 5,
+        "000011001010": 7,
+        "001000101000": 5,
+        "010001011000": 1,
+        "100111101100": 2,
+        "000100101100": 10,
+        "111101101111": 1,
+        "010101011010": 1,
+        "000101101011": 1,
+        "000000010000": 10,
+        "100000001000": 16,
+        "001001000000": 6,
+        "010101101100": 2,
+        "000001001101": 8,
+        "100001110000": 2,
+        "000010000001": 1,
+        "000000110110": 3,
+        "000011011000": 6,
+        "100100011000": 1,
+        "000000101010": 5,
+        "000100111000": 2,
+        "110110001100": 1,
+        "000100100110": 2,
+        "100010100100": 2,
+        "100100100100": 3,
+        "110100011100": 1,
+        "001011000100": 1,
+        "001001001110": 1,
+        "100010001011": 2,
+        "101000001100": 2,
+        "000101011110": 3,
+        "001000101100": 4,
+        "001101100010": 1,
+        "100101100100": 4,
+        "000100011100": 4,
+        "100100001100": 13,
+        "111001001000": 1,
+        "001101101011": 1,
+        "100000111100": 2,
+        "010001011100": 4,
+        "100001000010": 2,
+        "011011001101": 1,
+        "101001111100": 2,
+        "100001001001": 4,
+        "100001000011": 2,
+        "100100101000": 8,
+        "000101000010": 6,
+        "001111001100": 1,
+        "000010110000": 1,
+        "110101001110": 1,
+        "000111000100": 3,
+        "000111001101": 3,
+        "100011100000": 1,
+        "000000010110": 5,
+        "011010000000": 2,
+        "000000000001": 5,
+        "100101110010": 1,
+        "001101001010": 1,
+        "001010101001": 1,
+        "100000101000": 5,
+        "000001101100": 13,
+        "100010001010": 4,
+        "100101111110": 1,
+        "000000010100": 14,
+        "011010011010": 1,
+        "100001000001": 2,
+        "101100101100": 3,
+        "111101101000": 1,
+        "100101000011": 1,
+        "100001001010": 3,
+        "000011000100": 5,
+        "111000001000": 1,
+        "110110101010": 1,
+        "000000100000": 9,
+        "010101011100": 4,
+        "000011000000": 13,
+        "010011000000": 2,
+        "101000110000": 1,
+        "010110111000": 2,
+        "100011000101": 3,
+        "100001010100": 9,
+        "100111011100": 2,
+        "000000111010": 1,
+        "110101000100": 3,
+        "000101011000": 11,
+        "001011101000": 2,
+        "101100000100": 1,
+        "100100011001": 1,
+        "000011100000": 3,
+        "010000110100": 2,
+        "010101011000": 1,
+        "000010101000": 3,
+        "100001000000": 14,
+        "000101111110": 3,
+        "010111011100": 1,
+        "100101100001": 2,
+        "100111000010": 2,
+        "101001000100": 5,
+        "000001010001": 2,
+        "110101111110": 1,
+        "001001010010": 2,
+        "100010000010": 3,
+        "010001100100": 1,
+        "110101001101": 2,
+        "001001001100": 5,
+        "011000001100": 3,
+        "101000010101": 1,
+        "000001010000": 22,
+        "100100011100": 5,
+        "100101011000": 3,
+        "000001011001": 1,
+        "100111010010": 1,
+        "100011000010": 1,
+        "110001001100": 2,
+        "000100000001": 4,
+        "000111001000": 5,
+        "100000000110": 4,
+        "000001000001": 3,
+        "100100000001": 2,
+        "010010000100": 1,
+        "101101111000": 1,
+        "000001110110": 1,
+        "000011001100": 14,
+        "100110001111": 1,
+        "100000100101": 2,
+        "000101001101": 5,
+        "010010110010": 1,
+        "000010101100": 4,
+        "100100000100": 3,
+        "100001000100": 17,
+        "000000000010": 7,
+        "100001010110": 4,
+        "000010000010": 4,
+        "001100001100": 3,
+        "011001110100": 1,
+        "001000011110": 1,
+        "100001010000": 6,
+        "010000101000": 1,
+        "000001101010": 8,
+        "011001000000": 2,
+        "100101010101": 1,
+        "101011000100": 1,
+        "110110001000": 4,
+        "010000000100": 3,
+        "010110001000": 1,
+        "000000110010": 1,
+        "010100000000": 1,
+        "100001110100": 1,
+        "100001011100": 7,
+        "100100000110": 5,
+        "010010010100": 1,
+        "100111001000": 6,
+        "001001000110": 1,
+        "101001100100": 1,
+        "101010010000": 1,
+        "100111101010": 1,
+        "000000100110": 1,
+        "000100110100": 2,
+        "100111000100": 2,
+        "000001101101": 4,
+        "000011001101": 3,
+        "101001100000": 1,
+        "011001111000": 2,
+        "001101000100": 1,
+        "011000101101": 1,
+        "000011000101": 2,
+        "000111101000": 4,
+        "011110001100": 1,
+        "010100000001": 1,
+        "111000101001": 1,
+        "010001010010": 1,
+        "110000100000": 2,
+        "100001100001": 1,
+        "100101000100": 7,
+        "000100101010": 5,
+        "000001000101": 3,
+        "110110111000": 1,
+        "010100011100": 1,
+        "101100000000": 1,
+        "100010001001": 2,
+        "110101010000": 1,
+        "100101010000": 1,
+        "110100001100": 3,
+        "101101001110": 1,
+        "110101011100": 3,
+        "001000101110": 2,
+        "000101000001": 2,
+        "000111001100": 4,
+        "000110001000": 2,
+        "101000100101": 1,
+        "100101101001": 1,
+        "001110100101": 1,
+        "000010001110": 2,
+        "110000001100": 3,
+        "000011011010": 2,
+        "000011010100": 5,
+        "010000001110": 5,
+        "000001010110": 9,
+        "010100010100": 1,
+        "010111010000": 1,
+        "100101000000": 4,
+        "000101001010": 5,
+        "100101001101": 5,
+        "010110000100": 1,
+        "110111010101": 1,
+        "101001000000": 5,
+        "100001001110": 4,
+        "000111001010": 3,
+        "100101101010": 2,
+        "100000011001": 1,
+        "001110001010": 1,
+        "000010000101": 1,
+        "100011010101": 1,
+        "101100001100": 3,
+        "101000001110": 1,
+        "100000101010": 2,
+        "100101011101": 1,
+        "001001011100": 1,
+        "000000001011": 2,
+        "000001010100": 11,
+        "100001000110": 1,
+        "000010010000": 3,
+        "000001111001": 1,
+        "001001001000": 6,
+        "110000000100": 3,
+        "000111100100": 1,
+        "110111010100": 1,
+        "110101111000": 1,
+        "010000001010": 1,
+        "001110001011": 1,
+        "010100001011": 1,
+        "000000000110": 5,
+        "100010001000": 7,
+        "010000000010": 2,
+        "110100100000": 2,
+        "100100001101": 4,
+        "001000011000": 2,
+        "101000101000": 2,
+        "100000000011": 3,
+        "000010000000": 5,
+        "100001010010": 2,
+        "000100111100": 5,
+        "110001001001": 1,
+        "010110001100": 1,
+        "000011011110": 1,
+        "000010100110": 1,
+        "110011001000": 1,
+        "010101001100": 5,
+        "100011011000": 2,
+        "110100000100": 3,
+        "100010001101": 2,
+        "100100001011": 1,
+        "010001000000": 3,
+        "101000000000": 2,
+        "110101001011": 1,
+        "101001001000": 2,
+        "001000101010": 2,
+        "001000000100": 3,
+        "010010000000": 1,
+        "000000011001": 2,
+        "100000100100": 10,
+        "110100011001": 1,
+        "010001100101": 1,
+        "000010100010": 2,
+        "110101001100": 1,
+        "110101000110": 1,
+        "010110111010": 1,
+        "000100010100": 2,
+        "100111111100": 2,
+        "110001111100": 2,
+        "100011000000": 2,
+        "100011001100": 7,
+        "000010100101": 1,
+        "101001101000": 1,
+        "100100010100": 3,
+        "000010100001": 1,
+        "100010100000": 2,
+        "001001111010": 1,
+        "000011011101": 1,
+        "000100011101": 2,
+        "000110100000": 2,
+        "011100001000": 2,
+        "100000101110": 4,
+        "000101101000": 8,
+        "100110001100": 6,
+        "101100011010": 1,
+        "100111010001": 1,
+        "010000110000": 2,
+        "000100111110": 3,
+        "000101110000": 3,
+        "000101101110": 3,
+        "010101000100": 3,
+        "100111111000": 4,
+        "101101100110": 1,
+        "001010001110": 1,
+        "101001000110": 2,
+        "010100101100": 1,
+        "000001111100": 4,
+        "111100111101": 1,
+        "001010001100": 3,
+        "010001110010": 1,
+        "101100100000": 1,
+        "111101101010": 1,
+        "011011000000": 2,
+        "000011000110": 2,
+        "000000111100": 2,
+        "000011101110": 2,
+        "010000000000": 2,
+        "100001111010": 2,
+        "000010001101": 3,
+        "011101101100": 2,
+        "000001100001": 1,
+        "100000001101": 1,
+        "000101111100": 1,
+        "100010101000": 3,
+        "110001011010": 2,
+        "000001000111": 3,
+        "100101101101": 1,
+        "010000101010": 2,
+        "100100011010": 3,
+        "010100110100": 1,
+        "010101010000": 2,
+        "000100010011": 1,
+        "110111001100": 1,
+        "110011001100": 1,
+        "001000110010": 1,
+        "110101110100": 1,
+        "000100101001": 4,
+        "101101101000": 2,
+        "100000011000": 3,
+        "100000111001": 1,
+        "000111001110": 1,
+        "100110111001": 2,
+        "100101000001": 2,
+        "000000101101": 5,
+        "110100000000": 2,
+        "100110001000": 3,
+        "100110000100": 1,
+        "000000100001": 2,
+        "000110001101": 1,
+        "000110001110": 3,
+        "000011101101": 1,
+        "010011010110": 1,
+        "111001110000": 1,
+        "100110001101": 1,
+        "100101001011": 3,
+        "110001000010": 2,
+        "000111011000": 1,
+        "000000010001": 3,
+        "010110101010": 1,
+        "100011101100": 4,
+        "001000001000": 8,
+        "000110011000": 2,
+        "100000010011": 1,
+        "010010010000": 1,
+        "100001100010": 1,
+        "000000101001": 1,
+        "110100001010": 1,
+        "110111110010": 1,
+        "100111001110": 1,
+        "100110110100": 1,
+        "000001010010": 2,
+        "100000110100": 2,
+        "010000101100": 2,
+        "100000011010": 2,
+        "000011100100": 4,
+        "000111111100": 1,
+        "100010011100": 1,
+        "110101000001": 1,
+        "100011010000": 3,
+        "001001000001": 2,
+        "010000101111": 1,
+        "100100001010": 2,
+        "010100101110": 1,
+        "100101010100": 1,
+...
+      }
+    }
+  ]
+}
+
+<br>
+<br>
+Ramsey_Contour_Map_20261205T021305Z_212382afdc4d_map.json
+<br>
+<br>
+{
+  "run_id": "20261205T021305Z_212382afdc4d",
+  "ticks_per_turn": 4294967296,
+  "backend": "ibm_kingston",
+  "physical_qubits_in_bit_order": [
+    96,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    117,
+    124,
+    125,
+    126
+  ],
+  "bit_order": "Bit i is character -(i+1) of a counts string.",
+  "edges_from_to_physical_qubits": [
+    [
+      96,
+      103
+    ],
+    [
+      102,
+      103
+    ],
+    [
+      103,
+      104
+    ],
+    [
+      104,
+      105
+    ],
+    [
+      105,
+      106
+    ],
+    [
+      105,
+      117
+    ],
+    [
+      106,
+      107
+    ],
+    [
+      107,
+      108
+    ],
+    [
+      117,
+      125
+    ],
+    [
+      124,
+      125
+    ],
+    [
+      125,
+      126
+    ]
+  ],
+  "analyzer_deg": [
+    0,
+    90,
+    180,
+    270
+  ],
+  "ramsey_dt": 5000,
+  "dt_seconds": 4e-09,
+  "zero_wait_dt": 0,
+  "requested_blocks": 8,
+  "shots_per_setting": 3072,
+  "block_order": "Blocks group submitted settings. Runtime may reorder or split execution.",
+  "phase_estimator": "For each arm and site, let p_a be the marginal fraction of 0 at analyzer a. z = (p_0 - p_180) + i*(p_90 - p_270). Visibility is abs(z). The baseline-corrected map angle is arg(z_delayed * conj(z_zero)).",
+  "delayed_arm": "masked",
+  "zero_arm": "map_zero",
+  "contour_decode": "Use the first physical qubit in bit order as anchor. Let d[q] be the sum of delta_ticks along any path from the anchor to q, modulo ticks_per_turn. Negate delta_ticks on a backward edge. Then contour[q] = wrap(map[q] - 2*pi*d[q]/ticks_per_turn). Every contour angle retains the same unknown anchor offset.",
+  "compass_decode": "oriented[q] = wrap(contour[q] - 2*pi*offset_ticks/ticks_per_turn), using offset_ticks from the compass key. wrap returns radians in [-pi, pi).",
+  "records": [
+    {
+      "block": 0,
+      "arm": "masked",
+      "analyzer_deg": 0,
+      "counts": {
+        "101111110110": 3,
+        "000110011010": 2,
+        "001000110110": 35,
+        "001010110111": 6,
+        "000100010010": 3,
+        "011100111000": 1,
+        "001100101110": 13,
+        "101100001100": 1,
+        "001100110110": 38,
+        "101110111010": 10,
+        "011100100111": 2,
+        "101110100010": 7,
+        "000010100010": 1,
+        "101100110100": 8,
+        "001000100010": 11,
+        "001100010011": 4,
+        "001000111110": 11,
+        "001100111011": 6,
+        "001000010011": 8,
+        "101100100110": 7,
+        "100010000110": 1,
+        "101100110010": 49,
+        "100100100000": 2,
+        "100100110110": 10,
+        "101110110010": 31,
+        "001100010110": 18,
+        "101100000000": 1,
+        "100100111101": 1,
+        "001101010011": 1,
+        "101101010010": 4,
+        "001100110100": 5,
+        "100000110011": 5,
+        "001000111011": 4,
+        "000101100110": 1,
+        "001100101010": 7,
+        "011000010110": 2,
+        "001100111010": 27,
+        "001100110010": 72,
+        "101000110010": 37,
+        "011100010110": 5,
+        "101001110011": 2,
+        "001100110011": 22,
+        "001010100010": 9,
+        "001000000010": 7,
+        "011000100010": 3,
+        "111010010001": 1,
+        "101010110010": 24,
+        "101100011110": 7,
+        "001100001010": 1,
+        "101000110011": 12,
+        "100000010101": 1,
+        "001000100011": 7,
+        "101000100000": 1,
+        "101100100100": 3,
+        "001110110010": 31,
+        "001110100011": 2,
+        "110000010111": 2,
+        "000110101110": 3,
+        "101011011010": 3,
+        "110000110000": 2,
+        "101000100010": 14,
+        "100110111011": 1,
+        "110001111010": 1,
+        "000000110111": 4,
+        "001111100011": 1,
+        "001000010010": 15,
+        "011010000010": 3,
+        "110111110110": 1,
+        "001000001010": 2,
+        "101100110110": 24,
+        "001000110011": 16,
+        "111000100010": 1,
+        "100000110110": 17,
+        "100000100010": 3,
+        "111100110010": 19,
+        "000100111111": 1,
+        "000100110101": 1,
+        "011000101011": 1,
+        "101110100101": 1,
+        "011100110011": 11,
+        "101110111110": 6,
+        "001011010010": 4,
+        "101000010010": 17,
+        "011010111110": 1,
+        "101100111010": 16,
+        "001010111000": 2,
+        "001100110111": 17,
+        "110110110010": 2,
+        "000100110010": 21,
+        "001000101010": 6,
+        "001000110010": 55,
+        "101001011110": 1,
+        "011100010000": 1,
+        "001100111000": 3,
+        "011100110110": 30,
+        "010000010101": 2,
+        "001010110011": 8,
+        "001111110110": 2,
+        "101110111011": 1,
+        "101000011000": 1,
+        "101111111111": 1,
+        "000110110010": 10,
+        "011100110111": 7,
+        "001100100010": 19,
+        "001010110010": 19,
+        "111100110100": 4,
+        "001101100010": 3,
+        "000100111010": 2,
+        "100101010000": 2,
+        "110001110010": 2,
+        "001000111000": 1,
+        "011000000010": 2,
+        "101100100011": 7,
+        "101000110110": 32,
+        "000000010100": 2,
+        "000110111000": 1,
+        "101000100110": 6,
+        "100000010001": 1,
+        "001110011010": 3,
+        "001101010110": 4,
+        "001100101111": 2,
+        "100110111000": 2,
+        "101000100001": 2,
+        "001001110110": 3,
+        "001000000100": 1,
+        "101100110101": 2,
+        "010110110010": 4,
+        "001110010000": 2,
+        "000000110010": 12,
+        "000110111010": 3,
+        "101000010110": 10,
+        "001110110100": 2,
+        "100000010011": 5,
+        "101100010000": 6,
+        "111100100010": 2,
+        "101100110011": 19,
+        "011110010100": 1,
+        "001100110000": 9,
+        "000001010011": 1,
+        "001000110100": 3,
+        "000000000110": 1,
+        "111000110110": 17,
+        "000100000110": 3,
+        "001010010111": 3,
+        "101001110010": 2,
+        "110000010010": 2,
+        "010000110000": 2,
+        "001110000010": 3,
+        "111100000110": 2,
+        "101000110001": 2,
+        "001110110011": 7,
+        "100100111010": 7,
+        "001110000000": 1,
+        "101101110010": 4,
+        "110100111010": 2,
+        "001000110000": 13,
+        "111100100110": 2,
+        "001100100011": 4,
+        "101100000100": 2,
+        "011100110100": 5,
+        "000110010110": 2,
+        "011110010010": 3,
+        "001000000011": 3,
+        "001000011110": 4,
+        "011100110000": 9,
+        "010100101101": 1,
+        "000000010110": 2,
+        "101000010111": 2,
+        "111000011010": 2,
+        "010100110111": 3,
+        "101100011010": 7,
+        "011010011010": 1,
+        "011100110010": 32,
+        "000100111110": 3,
+        "001000110001": 3,
+        "101010000100": 1,
+        "101110101110": 3,
+        "011111100001": 1,
+        "001100000010": 4,
+        "100110111010": 2,
+        "111110100010": 1,
+        "101000111010": 18,
+        "101100111000": 3,
+        "100010110000": 2,
+        "100010100000": 1,
+        "001100111111": 2,
+        "001000101000": 1,
+        "001100010010": 15,
+        "001111111010": 2,
+        "000100100010": 9,
+        "101000110000": 8,
+        "001111110111": 1,
+        "110000110010": 8,
+        "001000000000": 1,
+        "001110111000": 3,
+        "000100110011": 3,
+        "111000110011": 8,
+        "011110100011": 1,
+        "011100111110": 4,
+        "100100110010": 14,
+        "100110110110": 6,
+        "011000110010": 19,
+        "100000110010": 15,
+        "011010110000": 2,
+        "011001110100": 1,
+        "100100111000": 1,
+        "101000011110": 2,
+        "000100111000": 3,
+        "000110011111": 1,
+        "101000110111": 7,
+        "000000100010": 3,
+        "100100110111": 3,
+        "001000110111": 6,
+        "001000110101": 2,
+        "001100100110": 7,
+        "001010010011": 3,
+        "001100111110": 16,
+        "111000110100": 2,
+        "101010110110": 10,
+        "110011110010": 2,
+        "011000110011": 5,
+        "000001110010": 3,
+        "111101010010": 2,
+        "011100010011": 2,
+        "111100110110": 13,
+        "001000000110": 3,
+        "110000000110": 1,
+        "001001011100": 1,
+        "001000010110": 9,
+        "001101110010": 3,
+        "100111111011": 1,
+        "101110100000": 2,
+        "111000100110": 4,
+        "100000111000": 5,
+        "001100011110": 4,
+        "011100000110": 3,
+        "101100010010": 9,
+        "011100011101": 1,
+        "100010000010": 2,
+        "001101010010": 4,
+        "001110110110": 19,
+        "100011010010": 2,
+        "111100010110": 3,
+        "100111011010": 1,
+        "100100111111": 1,
+        "110101101011": 1,
+        "100100111100": 1,
+        "101101111100": 1,
+        "100110010000": 1,
+        "100000000010": 3,
+        "000000010111": 1,
+        "101100000110": 2,
+        "000000100111": 3,
+        "001110010110": 2,
+        "111010000011": 1,
+        "101010111010": 8,
+        "101110111100": 1,
+        "011110100010": 4,
+        "000100110000": 5,
+        "001100011010": 6,
+        "100110110010": 4,
+        "110000100111": 2,
+        "011100010010": 5,
+        "000000010010": 5,
+        "101000100100": 3,
+        "001110101110": 1,
+        "101011110010": 3,
+        "110100110110": 2,
+        "011000010011": 1,
+        "101100101010": 10,
+        "011010010110": 1,
+        "001010111010": 9,
+        "011000010010": 3,
+        "111000110010": 11,
+        "001010110110": 4,
+        "111010110010": 5,
+        "101001100011": 3,
+        "100110011110": 2,
+        "010100010011": 1,
+        "100000110000": 3,
+        "101010110111": 3,
+        "011000100011": 1,
+        "111110110010": 3,
+        "011000011110": 2,
+        "100100110001": 1,
+        "101000111100": 1,
+        "111000111000": 2,
+        "101110000010": 2,
+        "011000111010": 4,
+        "010001001110": 1,
+...
+      }
+    }
+  ]
+}
+
+<br>
+<br>
+<a href="https://github.com/SteveTipp/Qwork.github.io/blob/main/Tippeconnic_Ramsey_Contour_Map_Jobs_Results.zip">Download the complete Kingston experiment (code, data, calibration, and IBM job exports ZIP)</a>
+Includes the circuit and figure code, complete JSON files for the masked measurements, private reference measurements, and both keys (contour and compass), plus the reconstruction scores and IBM job exports.
+<br>
+<br>
+Figure 1 shows the same 12 probes as scrambled arrows, after the contour key, after the compass key, and in the independent reference. The chip connections stay fixed in all four panels. At qubit 96, the contour arrow points to −45.01°. The compass rotates it to −21.42°, close to the directly measured −21.00°. Every other arrow receives the same correction.
+<br>
+<br>
+  <img src="e87i1.png" alt="" class="experiment-image">
+        <p></p>
+        <div class="content-block">
+<br>
+<br>
+Figure 2 compares all 11 recovered slopes with their reference values and magnifies the errors. The bars span the middle 95% of 10,000 resamples that keep each block’s measurements together. The largest discrepancy was 1.69° on qubits 103 → 104. The lower panel shows the effect of pooling blocks. Median edge error fell from 2.11° with one block to 0.97° with four. Omitting any one of the eight blocks still gave an error below 1°.
+<br>
+<br>
+          <img src="e87i2.png" alt="" class="experiment-image">
+        <p></p>
+        <div class="content-block">
+<br>
+<br>
+Figure 3 rotates the contour map through a full turn. The edge error stays at 0.70° throughout because a common rotation cancels in every neighbor difference. The site error changes from 23.46° with zero added rotation to 0.57° at the correction supplied by the compass key.
+<br>
+<br>
+          <img src="e87i3.png" alt="" class="experiment-image">
+        <p></p>
+        <div class="content-block">
+<br>
+<br>
+Figure 4 compares fringe visibility at zero wait and after 20 µs. All 12 unmasked probes lost contrast during the idle, retaining 68%–87% of their zero-wait visibility. The right panel compares the two delayed measurements directly. Their largest visibility difference was 0.72 percentage points, on qubit 102.
+<br>
+<br>
+          <img src="e87i4.png" alt="" class="experiment-image">
+        <p></p>
+        
+<br>
+<br>
+<br>
+</div>
+Conclusion
+<br>
+<br>
+In the end, the clearest reversal was on qubits 107 → 108. The scrambled arrows suggested a change of −73.93°. The contour key gave +132.57°, and the private measurement gave +132.24°. Across the patch, reading the scrambled arrows directly gave 94.25° RMS error. Predicting a flat field gave 60.98°. The first recipient recovered both steep and shallow changes in a landscape supplied by the chip, while one common angle remained free.
+<br>
+<br>
+An independent reconstruction from the downloaded IBM shots reproduced the phase estimates and matched all 128 saved histograms exactly. The subdegree agreement measures how closely two acquisitions on this patch agreed during one run. How long the same physical contours persist across runs remains open.
+<br>
+ </div>
+  <p>Code:<br>
+        <p><pre><code>
+# Main circuit
+# Imports
+import csv
+import hashlib
+import io
+import json
+import logging
+import math
+import random
+import secrets
+from datetime import datetime, timezone
+from importlib.metadata import version
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+from qiskit import ClassicalRegister, QuantumCircuit, QuantumRegister, transpile
+from qiskit_ibm_runtime import QiskitRuntimeService, SamplerV2
+from qiskit_ibm_runtime.models import BackendProperties
+from qiskit_ibm_runtime.models.exceptions import BackendPropertyError
+
+
+# IBMQ
+TOKEN = ""
+INSTANCE = ""
+BACKEND = "ibm_kingston"
+CAL_JSON = ""  
+RESULT_DIR = Path("")
+
+N_PROBES = 12
+RAMSEY_US = 20.0
+PHASES_DEG = (0, 90, 180, 270)
+BLOCKS = 8
+SHOTS = 3072  # Per setting. All probes are measured in every shot.
+TURN = 1 << 32  # Exact integer angle differences, including across the wrap.
+ARMS = ("masked", "map_zero", "reference", "reference_zero")
+log = logging.getLogger(__name__)
+
+
+# Calibration-based qubit selection 
+def calibration_rows(data, backend):
+    """Yield physical ID, SX error, T1/T2 in microseconds and readout error."""
+    if isinstance(data, list):
+        for row in data:
+            row = {key.strip(): value for key, value in row.items()}
+            try:
+                q = int(row["Qubit"])
+                sx = float(row["√x (sx) error"])
+                t1 = float(row["T1 (us)"])
+                t2 = float(row["T2 (us)"])
+            except (KeyError, TypeError, ValueError):
+                continue  # An uncharacterized qubit can have empty cells.
+            ro = row.get("Readout assignment error", row.get("Readout error"))
+            try:
+                ro = float(ro)
+            except (ValueError, TypeError):
+                ro = None
+            yield q, sx, t1, t2, ro
+        return
+
+    if data.get("backend_name") != backend.name:
+        raise ValueError(f"Expected calibration JSON for {backend.name}.")
+    props = BackendProperties.from_dict(data)
+    for q in range(min(len(props.qubits), backend.num_qubits)):
+        try:
+            if not props.is_qubit_operational(q):
+                continue
+            sx = props.gate_error("sx", [q])
+            t1, t2 = props.t1(q) * 1e6, props.t2(q) * 1e6
+        except BackendPropertyError:
+            continue
+        try:
+            ro = props.readout_error(q)
+        except BackendPropertyError:
+            ro = None
+        yield q, sx, t1, t2, ro
+
+
+def best_patch(data, backend):
+    """Grow a compact connected candidate from each seed, then rank the patches."""
+    sites = {}
+    target = backend.target
+    for q, sx, t1, t2, ro in calibration_rows(data, backend):
+        if not (0 <= q < backend.num_qubits and 0 <= sx < 0.5
+                and 0 < t1 < math.inf and 0 < t2 < math.inf):
+            continue
+        if not all(target.instruction_supported(operation_name=op, qargs=(q,))
+                   for op in ("sx", "rz", "delay", "measure")):
+            continue
+        source = "calibration file"
+        if ro is None or not math.isfinite(ro):
+            measurement = target["measure"].get((q,))
+            ro = getattr(measurement, "error", None)
+            source = "backend target"
+        if ro is None or not 0 <= ro < 0.5:
+            continue
+        # A ranking heuristic for a two-SX Ramsey measurement. T2 already
+        # includes relaxation. T1 breaks ties without counting that loss twice.
+        score = math.exp(-RAMSEY_US / t2) * (1 - 2 * ro) * (1 - sx) ** 2
+        sites[q] = {"physical_qubit": q, "t1_us": t1, "t2_us": t2, "sx_error": sx,
+                    "readout_error": ro, "readout_error_source": source, "score": score}
+
+    neighbors = {q: set() for q in sites}
+    if backend.coupling_map is None:
+        raise ValueError(f"Missing physical coupling map for {backend.name}.")
+    for a, b in backend.coupling_map.get_edges():
+        if a != b and a in sites and b in sites:
+            neighbors[a].add(b)
+            neighbors[b].add(a)
+
+    best = None
+    best_rank = None
+    for root in sorted(sites):
+        patch, frontier = {root}, {root}
+        while len(patch) < N_PROBES and frontier:
+            ring = set().union(*(neighbors[q] for q in frontier)) - patch
+            ranked = sorted(ring, key=lambda q: (-sites[q]["score"], -sites[q]["t1_us"], q))
+            frontier = set(ranked[:N_PROBES - len(patch)])
+            patch.update(frontier)
+        if len(patch) == N_PROBES:
+            scores = [sites[q]["score"] for q in patch]
+            rank = (min(scores), sum(scores), sum(sites[q]["t1_us"] for q in patch))
+            if best_rank is None or rank > best_rank:
+                best, best_rank = sorted(patch), rank
+    if best is None:
+        raise ValueError(f"Need a connected patch of {N_PROBES} calibrated probes on {backend.name}.")
+    edges = [(q, p) for q in best for p in sorted(neighbors[q]) if q < p and p in best]
+    return [sites[q] for q in best], edges
+
+
+# Ramsey interferometer and acquisition order
+def ramsey_circuit(physical, delay_dt, offsets, phase_deg):
+    q = QuantumRegister(len(physical), "probe")
+    bits = ClassicalRegister(len(q), "site")
+    circuit = QuantumCircuit(q, bits, name="Ramsey_contour_map")
+    circuit.sx(q)
+    circuit.barrier(q)
+    if delay_dt:
+        circuit.delay(delay_dt, q, unit="dt")
+        circuit.barrier(q)
+    # The second +X(pi/2) pulse needs a pi frame shift for a bright zero.
+    # Then <Z> = V*cos(phi + offset - analyzer), apart from readout bias.
+    for i, p in enumerate(physical):
+        angle = math.pi + math.tau * offsets[p] / TURN - math.radians(phase_deg)
+        circuit.rz(angle, q[i])
+    circuit.sx(q)
+    circuit.barrier(q)
+    circuit.measure(q, bits)
+    return circuit
+
+
+def compiled_settings(backend, physical, delay_dt, offsets):
+    zero = dict.fromkeys(physical, 0)
+    circuits = {}
+    for kind, wait, frame in (("masked", delay_dt, offsets),
+                              ("zero", 0, zero), ("reference", delay_dt, zero)):
+        for phase in PHASES_DEG:
+            raw = ramsey_circuit(physical, wait, frame, phase)
+            # Native gates and a fixed layout preserve both physical SX pulses
+            # on each arm, even when the zero-wait fringe ideally gives 0 or 1.
+            isa = transpile(raw, backend=backend, initial_layout=physical, optimization_level=0)
+            readout = {isa.find_bit(inst.clbits[0]).index: isa.find_bit(inst.qubits[0]).index
+                       for inst in isa.data if inst.operation.name == "measure"}
+            waits = {isa.find_bit(inst.qubits[0]).index: inst.operation.params[0]
+                     for inst in isa.data if inst.operation.name == "delay"}
+            if (readout != dict(enumerate(physical)) or isa.count_ops().get("sx", 0) != 2 * len(physical)
+                    or waits != (dict.fromkeys(physical, wait) if wait else {})):
+                raise ValueError(f"Compiled {kind}/{phase} changed the probe wiring, SX count or idle.")
+            circuits[kind, phase] = isa
+    return circuits
+
+
+def acquisition_plan():
+    # The public shuffle is independent of the secret masks. Every block
+    # contains all four quadratures of both measurement and control pairs.
+    rng = random.Random(347)
+    plan = []
+    for block in range(BLOCKS):
+        phases = list(PHASES_DEG)
+        rng.shuffle(phases)
+        for phase in phases:
+            arms = list(ARMS)
+            rng.shuffle(arms)
+            plan.extend({"block": block, "arm": arm, "analyzer_deg": phase} for arm in arms)
+    return plan
+
+
+def save_json(path, data):
+    # Atomic replacement also keeps the disclosure keys and owner data at 0600.
+    with NamedTemporaryFile(mode="w", dir=path.parent, encoding="utf-8", delete=False) as tmp:
+        temporary = Path(tmp.name)
+        try:
+            json.dump(data, tmp, indent=2, allow_nan=False)
+            tmp.write("\n")
+        except BaseException:
+            temporary.unlink(missing_ok=True)
+            raise
+    temporary.replace(path)
+
+
+# Runtime execution and result extraction
+def main():
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
+    if not CAL_JSON.strip():
+        raise ValueError("Set CAL_JSON to your calibration file before running.")
+    cal_path = Path(CAL_JSON).expanduser()
+    raw = cal_path.read_bytes()
+    content = raw.decode("utf-8-sig")
+    if cal_path.suffix.lower() == ".csv":
+        data = list(csv.DictReader(io.StringIO(content)))
+    else:
+        data = json.loads(content)
+    service = QiskitRuntimeService(channel="ibm_quantum_platform" if TOKEN else None,
+                                   token=TOKEN or None, instance=INSTANCE or None)
+    backend = service.backend(BACKEND)
+    sites, edges = best_patch(data, backend)
+    physical = [s["physical_qubit"] for s in sites]  # Ascending physical ID = classical bit order.
+    target = backend.target
+    step = math.lcm(target.granularity, target.pulse_alignment, target.acquire_alignment)
+    delay_dt = max(1, math.ceil(target.min_length / step),
+                   round(RAMSEY_US * 1e-6 / (backend.dt * step))) * step
+    offsets = {q: secrets.randbelow(TURN) for q in physical}
+    circuits = compiled_settings(backend, physical, delay_dt, offsets)
+    plan = acquisition_plan()
+    pubs = [circuits["zero" if row["arm"].endswith("_zero") else row["arm"], row["analyzer_deg"]]
+            for row in plan]
+    options = {"execution": {"init_qubits": True, "meas_type": "classified"},
+               "dynamical_decoupling": {"enable": False},
+               "twirling": {"enable_gates": False, "enable_measure": False}}
+    sampler = SamplerV2(mode=backend, options=options)
+    log.info("%s | probes %s | synchronized idle %.3f us | %d settings x %d shots",
+             backend.name, physical, delay_dt * backend.dt * 1e6, len(pubs), SHOTS)
+
+    run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "_" + secrets.token_hex(6)
+    RESULT_DIR.mkdir(parents=True, exist_ok=True)
+    prefix = f"Ramsey_Contour_Map_{run_id}"
+    map_path = RESULT_DIR / f"{prefix}_map.json"
+    contour_path = RESULT_DIR / f"{prefix}_contour_key.json"
+    compass_path = RESULT_DIR / f"{prefix}_compass_key.json"
+    owner_path = RESULT_DIR / f"{prefix}_PRIVATE_reference.json"
+    anchor = physical[0]
+    common = {"run_id": run_id, "ticks_per_turn": TURN}
+    save_json(contour_path, {**common, "edge_offsets": [
+        {"from_qubit": a, "to_qubit": b, "delta_ticks": (offsets[b] - offsets[a]) % TURN}
+        for a, b in edges]})
+    save_json(compass_path, {**common, "anchor_qubit": anchor, "offset_ticks": offsets[anchor]})
+    metadata = {
+        **common, "backend": backend.name, "physical_qubits_in_bit_order": physical,
+        "bit_order": "Bit i is character -(i+1) of a counts string.",
+        "edges_from_to_physical_qubits": edges, "analyzer_deg": PHASES_DEG,
+        "ramsey_dt": delay_dt, "dt_seconds": backend.dt, "zero_wait_dt": 0,
+        "requested_blocks": BLOCKS, "shots_per_setting": SHOTS,
+        "block_order": "Blocks group submitted settings. Runtime may reorder or split execution.",
+        "phase_estimator": "For each arm and site, let p_a be the marginal fraction of 0 at "
+                           "analyzer a. z = (p_0 - p_180) + i*(p_90 - p_270). "
+                           "Visibility is abs(z). The baseline-corrected map angle is "
+                           "arg(z_delayed * conj(z_zero)).",
+    }
+    owner = {
+        **metadata, "sites": sites, "calibration_file": cal_path.name,
+        "calibration_sha256": hashlib.sha256(raw).hexdigest(), "sampler_options": options,
+        "qiskit_version": version("qiskit"), "runtime_version": version("qiskit-ibm-runtime"),
+        "pub_order": plan, "job_id": None,
+        "validation": "Compute the direct map from reference and reference_zero. Compare its "
+                      "wrapped edge differences with the contour-only reconstruction. Also score "
+                      "a flat field and inspect fringe visibility and uncertainty before interpreting "
+                      "structure. The compass-stage site errors use the fixed drive-frame origin.",
+    }
+    save_json(owner_path, owner)  # Preserve the plan and both keys before spending QPU time.
+    job = sampler.run(pubs, shots=SHOTS)
+    owner["job_id"] = job.job_id()
+    log.info("Submitted job %s | owner record %s", owner["job_id"], owner_path)
+    save_json(owner_path, owner)
+    result = job.result()
+    if len(result) != len(plan):
+        raise ValueError(f"Expected {len(plan)} PUB results, received {len(result)}.")
+    public_records, reference_records = [], []
+    for row, pub in zip(plan, result):
+        bits = pub.data.site
+        if bits.shape != () or bits.num_bits != len(physical) or bits.num_shots != SHOTS:
+            raise ValueError(f"Unexpected site register or shot count for {row}.")
+        record = {**row, "counts": bits.get_counts()}
+        if row["arm"] in ("masked", "map_zero"):
+            public_records.append(record)
+        else:
+            reference_records.append(record)
+    owner["records"] = reference_records
+    save_json(owner_path, owner)
+    save_json(map_path, {
+        **metadata, "delayed_arm": "masked", "zero_arm": "map_zero",
+        "contour_decode": "Use the first physical qubit in bit order as anchor. Let d[q] be "
+                          "the sum of delta_ticks along any path from the anchor to q, modulo "
+                          "ticks_per_turn. Negate delta_ticks on a backward edge. Then "
+                          "contour[q] = wrap(map[q] - 2*pi*d[q]/ticks_per_turn). "
+                          "Every contour angle retains the same unknown anchor offset.",
+        "compass_decode": "oriented[q] = wrap(contour[q] - 2*pi*offset_ticks/ticks_per_turn), "
+                          "using offset_ticks from the compass key. wrap returns radians in [-pi, pi).",
+        "records": public_records,
+    })
+    log.info("Map -> %s\nContour key -> %s\nCompass key -> %s\nOwner reference -> %s",
+             map_path, contour_path, compass_path, owner_path)
+
+
+if __name__ == "__main__":
+    main()
+
+
+
+# End.
+
+
+# Code to create figures from resulting jsons
+import json
+from collections import defaultdict
+from itertools import combinations
+from pathlib import Path
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+
+OUT = Path(__file__).resolve().parent
+
+
+def read(pattern):
+    path, = OUT.glob(pattern)
+    return json.loads(path.read_text())
+
+
+def wrap(degrees):
+    return (degrees + 180) % 360 - 180
+
+
+def rms(x):
+    return np.sqrt(np.mean(x ** 2, axis=-1))
+
+
+def phase(z, baseline):
+    return np.angle(z * baseline.conj(), deg=True)
+
+
+def main():
+    public = read("*_map.json")
+    sites = public["physical_qubits_in_bit_order"]
+    edges = public["edges_from_to_physical_qubits"]
+    blocks, shots = public["requested_blocks"], public["shots_per_setting"]
+    left, right = np.array([[sites.index(q) for q in edge] for edge in edges]).T
+
+
+    def fringes(records, arm):
+        """One complex fringe per block and site, from four marginal zero rates."""
+        z = np.empty((blocks, len(sites)), dtype=complex)
+        rates = {}
+        for row in records:
+            if row["arm"] != arm:
+                continue
+            counts = row["counts"]
+            assert all(len(s) == len(sites) for s in counts) and sum(counts.values()) == shots
+            words = np.array([int(s, 2) for s in counts])
+            zeros = ((words[:, None] >> np.arange(len(sites))) & 1) == 0
+            key = row["block"], row["analyzer_deg"]
+            assert key not in rates
+            rates[key] = np.array(list(counts.values())) @ zeros / shots
+        for b in range(blocks):
+            z[b] = rates[b, 0] - rates[b, 180] + 1j * (rates[b, 90] - rates[b, 270])
+        return z
+
+
+    def slopes(field):
+        return wrap(field[..., right] - field[..., left])
+
+
+    masked = fringes(public["records"], "masked")
+    zero = fringes(public["records"], "map_zero")
+    scrambled = phase(masked.mean(0), zero.mean(0))
+    contour_key = read("*_contour_key.json")
+    turn = public["ticks_per_turn"]
+    neighbors = defaultdict(list)
+    for row in contour_key["edge_offsets"]:
+        a, b, d = row["from_qubit"], row["to_qubit"], row["delta_ticks"]
+        neighbors[a].append((b, d))
+        neighbors[b].append((a, -d))
+    assert sorted((a, b) for a in neighbors for b, _ in neighbors[a] if a < b) == sorted(map(tuple, edges))
+    ticks = {sites[0]: 0}
+    todo = [sites[0]]
+    while todo:
+        a = todo.pop()
+        for b, d in neighbors[a]:
+            new = (ticks[a] + d) % turn
+            if b in ticks:
+                assert ticks[b] == new
+            else:
+                ticks[b] = new
+                todo.append(b)
+    offset = np.array([ticks[q] for q in sites]) * (360.0 / turn)
+    contour = wrap(scrambled - offset)
+    compass = read("*_compass_key.json")
+    assert compass["anchor_qubit"] == sites[0]
+    anchor = wrap(compass["offset_ticks"] * 360 / turn)
+    oriented = wrap(contour - anchor)
+
+    owner = read("*_PRIVATE_reference.json")
+    assert all(x["run_id"] == public["run_id"] and x["ticks_per_turn"] == turn for x in (owner, compass, contour_key))
+    assert owner["physical_qubits_in_bit_order"] == sites
+    direct = fringes(owner["records"], "reference")
+    direct_zero = fringes(owner["records"], "reference_zero")
+    ref = phase(direct.mean(0), direct_zero.mean(0))
+    ref_edge = slopes(ref)
+    decoded_edge = slopes(contour)
+    edge_err = wrap(decoded_edge - ref_edge)
+    site_err = wrap(oriented - ref)
+
+    # Resample whole submitted blocks together across arms and sites. Conditional
+    # on this patch, this preserves shared-site and within-block correlations.
+    draw = np.random.default_rng(347).integers(blocks, size=(10000, blocks))
+    def bootstrap_phase(z, base):
+        return phase(z[draw].mean(1), base[draw].mean(1))
+    bm = bootstrap_phase(masked, zero)
+    br = bootstrap_phase(direct, direct_zero)
+    be = wrap(slopes(wrap(bm - offset)) - slopes(br))
+
+    def ci(x):
+        return np.percentile(x, [2.5, 97.5], axis=0)
+
+    def interval(center, values):
+        return center + ci(wrap(values - center))
+
+    edge_lo, edge_hi = interval(edge_err, be)
+
+    # Figure 1. Phase maps
+    # Schematic graph coordinates preserve the measured couplings. Arrow directions
+    # encode Ramsey phase relative to the horizontal, independent of graph geometry.
+    pos = {96:(1,1), 102:(0,0), 103:(1,0), 104:(2,0), 105:(3,0), 106:(4,0),
+           107:(5,0), 108:(6,0), 117:(3,-1), 124:(2,-2), 125:(3,-2), 126:(4,-2)}
+    xy = np.array([pos[q] for q in sites])
+    plt.rcParams.update({"font.size":10,"axes.spines.top":False,"axes.spines.right":False,
+                         "figure.facecolor":"white","savefig.facecolor":"white","text.color":"#182c40"})
+    fig, axes = plt.subplots(2,2,figsize=(11,6.5),layout="constrained")
+    for ax, field, title, color in zip(axes.flat,[scrambled,contour,oriented,ref],
+            ["Masked measurements","Contour key · common rotation remains",
+             "Compass key · drive-frame orientation","Independent unmasked measurements"],
+            ["#6b5688","#007e81","#007e81","#263e55"]):
+        for a,b in edges:
+            ax.plot(*zip(pos[a],pos[b]),color="#d6dfe1",zorder=0,lw=2)
+        for (x,y),theta,q in zip(xy,np.deg2rad(field),sites):
+            ax.add_patch(plt.Circle((x,y),0.29,facecolor="#f2f5f5",edgecolor="#b9c7cd",lw=.8))
+            ax.arrow(x,y,.24*np.cos(theta),.24*np.sin(theta),width=.024,head_width=.12,
+                     head_length=.095,length_includes_head=True,color=color)
+            ax.text(x,y-.33,str(q),ha="center",va="top",fontsize=8)
+        ax.set(xlim=(-.65,6.65),ylim=(-2.65,1.54),aspect="equal")
+        ax.set_axis_off()
+        ax.set_title(title,fontsize=12,loc="left",weight="bold")
+    fig.suptitle("The same 12 probes through both key disclosures",fontsize=18,weight="bold")
+    fig.supxlabel("Chip connectivity shown schematically. Right = 0°, up = +90°. Labels are physical qubit IDs.",fontsize=10)
+    fig.savefig(OUT/"phase_maps.png",dpi=180)
+    plt.close(fig)
+
+    # Figure 2. Edge accuracy
+    fig = plt.figure(figsize=(10, 8.4), layout="constrained")
+    grid = fig.add_gridspec(2, 2, width_ratios=[1.3, 1], height_ratios=[1.65, 1])
+    ax, bx = fig.add_subplot(grid[0, 0]), fig.add_subplot(grid[0, 1])
+    pool_ax = fig.add_subplot(grid[1, :])
+    y=np.arange(len(edges))
+    for axis in (ax,bx):
+        axis.axvline(0,color="#83929c",lw=.8)
+        axis.grid(axis="x",color="#dbe3e6",lw=.7)
+        axis.set_axisbelow(True)
+        axis.set_ylim(len(y)-.4,-.6)
+        axis.spines["left"].set_visible(False)
+        axis.tick_params(axis="y",length=0)
+    ax.scatter(ref_edge,y,s=70,facecolors="white",edgecolors="#253e56",label="Independent reference")
+    ax.scatter(decoded_edge,y,s=14,c="#008080",label="Contour key")
+    ax.set(yticks=y,yticklabels=[f"{a} → {b}" for a,b in edges],xlabel="Directed phase change (degrees)")
+    ax.legend(loc="lower right",fontsize=8)
+    bx.errorbar(edge_err,y,xerr=[edge_err-edge_lo,edge_hi-edge_err],fmt="o",color="#007d80",capsize=3)
+    bx.set(yticks=y,yticklabels=[],xlabel="Contour minus reference (degrees)")
+    ax.set_title("Measured phase differences",loc="left",weight="bold")
+    bx.set_title("Error on an expanded scale",loc="left",weight="bold")
+    fig.suptitle("Neighbor differences recovered with the contour key alone",fontsize=16,weight="bold")
+    # Exhaustive matched subsets: each size reuses blocks; these distributions
+    # summarize the available data without treating overlapping subsets as new runs.
+    subset_rows = []
+    for size in range(1, blocks + 1):
+        groups = np.array(list(combinations(range(blocks), size)))
+        m_phase = phase(masked[groups].mean(1), zero[groups].mean(1))
+        r_phase = phase(direct[groups].mean(1), direct_zero[groups].mean(1))
+        errors = rms(wrap(slopes(m_phase - offset) - slopes(r_phase)))
+        subset_rows.append((size, errors.min(), np.median(errors), errors.max()))
+    sizes, low, median, high = np.array(subset_rows).T
+    pool_ax.fill_between(sizes, low, high, color="#bce0dc", label="Full range across subsets")
+    pool_ax.plot(sizes, median, "o-", color="#006e71", lw=2, label="Median across subsets")
+    pool_ax.axhline(1, color="#77556c", lw=1, ls="--", label="1° RMS")
+    pool_ax.set(xticks=sizes, xlabel="Number of acquisition blocks pooled (49,152 shots per block across all four arms)",
+                ylabel="Edge RMS error (°)", ylim=(0, 3.45))
+    pool_ax.set_title("How accuracy changed as more blocks were pooled", loc="left", weight="bold")
+    pool_ax.legend(loc="upper right", frameon=False)
+    pool_ax.grid(axis="y", color="#e1e6e8", lw=.6)
+    fig.supxlabel("Upper bars: central 95% of block resamples per edge. Lower band: all subsets of the recorded blocks.", fontsize=10)
+    fig.savefig(OUT/"edge_accuracy.png",dpi=180)
+    plt.close(fig)
+
+    # Figure 3. Compass rotation
+    # Rotate the contour solution without fitting to the owner data. The owner
+    # record supplies the scoring target for this diagnostic only.
+    rotation = np.linspace(-180, 180, 1441)
+    trial = contour + rotation[:, None]
+    angle_loss = rms(wrap(trial - ref))
+    edge_loss = rms(wrap(slopes(trial) - ref_edge))
+    np.testing.assert_allclose(edge_loss, rms(edge_err), rtol=0, atol=1e-10)
+    fig, (whole, zoom) = plt.subplots(1, 2, figsize=(10.4, 4.6),
+                                     gridspec_kw={"width_ratios": [1.55, 1]}, layout="constrained")
+    for panel in (whole, zoom):
+        panel.plot(rotation, angle_loss, color="#83527a", lw=2.2, label="12 oriented site phases")
+        panel.plot(rotation, edge_loss, color="#007c78", lw=2, ls="--", label="11 edge differences")
+        panel.axvline(-anchor, color="#97a3a9", lw=.95, zorder=0)
+        panel.scatter([-anchor], [rms(site_err)], color="#83527a", edgecolor="white", s=54, zorder=4)
+        panel.set_xlabel("Rotation added to the contour map (°)")
+        panel.grid(axis="y", color="#e1e6e8")
+        panel.set_axisbelow(True)
+    whole.set(xlim=(-180, 180), ylim=(-5, 185), xticks=[-180,-90,0,90,180], ylabel="RMS error against direct measurement (°)")
+    whole.legend(loc="upper center",frameon=True,fontsize=9)
+    whole.set_title("One full turn",loc="left",weight="bold")
+    zoom.set(xlim=(20, 27), ylim=(0, 4), xticks=[20,22,24,26])
+    zoom.set_title("Near the compass correction",loc="left",weight="bold")
+    zoom.annotate(f"Compass +{-anchor:.2f}°\nSite error {rms(site_err):.2f}°",
+                  xy=(-anchor,rms(site_err)), xytext=(23.9, 2.7), fontsize=9,
+                  arrowprops={"arrowstyle":"->","color":"#83527a"})
+    zoom.text(20.2, .83, f"Edge error {rms(edge_err):.2f}°", color="#006f6d", fontsize=9)
+    fig.suptitle("Every rotation preserves the recovered contours",fontsize=16,weight="bold")
+    fig.supxlabel("The vertical line marks the correction supplied by the compass key.",fontsize=10)
+    fig.savefig(OUT/"compass_rotation.png",dpi=180)
+    plt.close(fig)
+
+    # Figure 4. Fringe visibility
+    # All four magnitudes come from separately sampled quadratures. Keeping the
+    # zero-wait controls visible distinguishes idle contrast loss from arm mismatch.
+    order = np.argsort(abs(direct.mean(0)))
+    index = np.arange(len(sites))
+    fig, (vx, dx) = plt.subplots(1, 2, figsize=(10.3, 5.8), sharey=True, layout="constrained",
+                                 gridspec_kw={"width_ratios":[1.42,1]})
+    mvis, rvis, mzvis, rzvis = [abs(z.mean(0)) for z in (masked,direct,zero,direct_zero)]
+    for j, site_index in enumerate(order):
+        vx.plot([rvis[site_index],rzvis[site_index]],[j,j],color="#ced8dc",lw=1.3,zorder=0)
+    vx.scatter(mzvis[order],index,marker="|",s=90,color="#aa845c",label="Zero wait · map")
+    vx.scatter(rzvis[order],index,marker="+",s=42,color="#755124",label="Zero wait · reference")
+    vx.scatter(rvis[order],index,facecolors="white",edgecolors="#334e66",s=64,label="20 µs · reference")
+    vx.scatter(mvis[order],index,c="#007e79",s=17,label="20 µs · masked")
+    vx.set(xlim=(.60,1.01),yticks=index,yticklabels=[str(sites[i]) for i in order],
+           xlabel="Fringe visibility", ylabel="Physical qubit")
+    vx.invert_yaxis()
+    vx.set_title("Fringe contrast at zero and 20 µs",loc="left",weight="bold")
+    # Same paired whole-block resamples as the phase analysis. Differences on
+    # this magnified axis are in percentage points of unit visibility.
+    dv = 100*(mvis-rvis)
+    db = 100*(abs(masked[draw].mean(1))-abs(direct[draw].mean(1)))
+    dl,du = ci(db)
+    dx.axvline(0,color="#859398",lw=1)
+    dx.errorbar(dv[order],index,xerr=[(dv-dl)[order],(du-dv)[order]],fmt="o",color="#007c78",capsize=3,ms=4)
+    dx.set(xlabel="Masked minus reference (percentage points)")
+    dx.set_title("Masked and direct contrast at 20 µs",loc="left",weight="bold")
+    for panel in (vx,dx):
+        panel.grid(axis="x",color="#e1e6e8",lw=.7)
+        panel.set_axisbelow(True)
+    handles, labels = vx.get_legend_handles_labels()
+    fig.legend(handles, labels, loc="outside lower center", ncol=4, frameon=False, fontsize=9)
+    fig.suptitle("The idle reduced fringe contrast on every probe",fontsize=16,weight="bold")
+    fig.savefig(OUT/"fringe_visibility.png",dpi=180)
+    plt.close(fig)
+
+
+if __name__ == "__main__":
+    main()
+
+
+# End.
+
+</code></pre>
+</p>
+ </div>
+        <img src="e87i6.png" alt="" class="experiment-image4">
+        <p></p>
+        <div class="content-block">
+
+           
+            <br>
+            
+           
+            
+
+        <img src="e87i5.png" alt="" class="experiment-image4">
+        <p></p>
+        <div class="content-block">
+
+           
+            <br>
+
+
+        
+  
+
+  
+
+    <footer>
+        <!-- Footer content -->
+        <a href="mailto:stevetippeconnic@gmail.com">Contact</a>
+    </footer>
+
+</body>
+</html>
